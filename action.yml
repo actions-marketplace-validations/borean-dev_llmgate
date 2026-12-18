@@ -1,0 +1,61 @@
+name: LLMGate OWASP LLM Security Gate
+author: Borea
+description: "Audit LLM system prompts and agent tools in CI against OWASP LLM Top 10 injection and PII risks."
+branding:
+  icon: shield
+  color: purple
+inputs:
+  config-file:
+    description: LLM prompt, template or agent tool config (.json, .yaml, .prompt, .md, .txt), relative to the repository
+    default: prompts/agent.json
+  prompt-file:
+    description: Optional alias for config-file
+    default: ''
+  content:
+    description: Inline LLM prompt or config to audit (prefer config-file to keep prompts out of workflow YAML)
+    default: ''
+  format:
+    description: Output format — text, json, markdown, sarif or annotations
+    default: annotations
+  fail-on:
+    description: Minimum severity that fails the job (critical, high, medium, low or none)
+    default: high
+  output:
+    description: Write the report to this path instead of stdout
+    default: ''
+runs:
+  using: composite
+  steps:
+    - uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: '1.3.13'
+    - shell: bash
+      env:
+        CONFIG_FILE: ${{ inputs.config-file }}
+        PROMPT_FILE: ${{ inputs.prompt-file }}
+        CONTENT: ${{ inputs.content }}
+        FORMAT: ${{ inputs.format }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        OUTPUT: ${{ inputs.output }}
+      run: |
+        set -eu
+        : "${GITHUB_WORKSPACE:?}" "${GITHUB_ACTION_PATH:?}"
+        args=(check --format "${FORMAT:-annotations}" --fail-on "${FAIL_ON:-high}")
+        output_path="${OUTPUT:-}"
+        if [[ -n "$output_path" ]]; then
+          case "$output_path" in /*) ;; *) output_path="$GITHUB_WORKSPACE/$output_path" ;; esac
+          args+=(-o "$output_path")
+        fi
+        summary_path="${GITHUB_STEP_SUMMARY:-}"
+        if [[ -n "$summary_path" ]]; then
+          case "$summary_path" in /*) ;; *) summary_path="$GITHUB_WORKSPACE/$summary_path" ;; esac
+          args+=(--summary "$summary_path")
+        fi
+        if [[ -n "${CONTENT:-}" ]]; then
+          args+=(--content "$CONTENT")
+        else
+          config_path="${PROMPT_FILE:-${CONFIG_FILE:-prompts/agent.json}}"
+          case "$config_path" in /*) ;; *) config_path="$GITHUB_WORKSPACE/$config_path" ;; esac
+          args+=(-- "$config_path")
+        fi
+        (cd "$GITHUB_ACTION_PATH" && bun --no-env-file "$GITHUB_ACTION_PATH/src/cli.ts" "${args[@]}")

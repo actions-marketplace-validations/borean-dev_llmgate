@@ -1,0 +1,18 @@
+{
+  "name": "llmgate",
+  "version": "1.0.0",
+  "description": "Audit LLM system prompts and agent tools in CI against OWASP LLM Top 10 injection and PII risks.",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://llmgate.borean.dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/borean-dev/llmgate.git"
+  },
+  "bin": {
+    "llmgate": "src/cli.ts"
+  },
+  "scripts": {
+    "test": "bun test"
+  }
+}
